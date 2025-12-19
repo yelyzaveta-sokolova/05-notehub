@@ -1,88 +1,65 @@
-import { useState, useEffect } from "react";
-import { Toaster, toast } from "react-hot-toast";
-import { useQuery } from "@tanstack/react-query";
-import ReactPaginate from "react-paginate";
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useDebounce } from 'use-debounce';
+import css from './App.module.css';
 
-import SearchBar from "../SearchBar/SearchBar";
-import MovieGrid from "../MovieGrid/MovieGrid";
-import Loader from "../Loader/Loader";
-import ErrorMessage from "../ErrorMessage/ErrorMessage";
-import MovieModal from "../MovieModal/MovieModal";
+import { fetchNotes } from '../../services/noteService';
+import NoteList from '../NoteList/NoteList';
+import Pagination from '../Pagination/Pagination';
+import SearchBox from '../SearchBox/SearchBox';
+import Modal from '../Modal/Modal';
+import NoteForm from '../NoteForm/NoteForm';
 
-import type { Movie } from "../../types/movie";
-import { fetchMovies } from "../../services/movieService";
-import css from "./App.module.css";
+const PER_PAGE = 12;
 
-const App = () => {
-  const [query, setQuery] = useState("");
+export default function App() {
   const [page, setPage] = useState(1);
-  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
+  const [search, setSearch] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const {
-    data,
-    isLoading,
-    isError,
-    isSuccess,
-  } = useQuery({
-    queryKey: ["movies", query, page],
-    queryFn: () => fetchMovies(query, page),
-    enabled: query !== "",
-    placeholderData: (prev) => prev,
-  });
+  const [debouncedSearch] = useDebounce(search, 500);
 
-  useEffect(() => {
-    if (isSuccess && data.results.length === 0) {
-      toast.error("No movies found");
-    }
-  }, [isSuccess, data]);
-
-  const handleSearch = (newQuery: string) => {
-    setQuery(newQuery);
-    setPage(1);
-    setSelectedMovie(null);
-  };
+  const { data, isLoading, isError } = useQuery({
+  queryKey: ['notes', page, debouncedSearch],
+  queryFn: () =>
+    fetchNotes({
+      page,
+      perPage: PER_PAGE,
+      search: debouncedSearch || undefined,
+    }),
+  placeholderData: (previousData) => previousData,
+});
 
   return (
-    <>
-      <Toaster position="top-right" />
+    <div className={css.app}>
+      <header className={css.toolbar}>
+        <SearchBox value={search} onChange={setSearch} />
 
-      <SearchBar onSubmit={handleSearch} />
+        {data && data.totalPages > 1 && (
+          <Pagination
+            page={page}
+            totalPages={data.totalPages}
+            onPageChange={setPage}
+          />
+        )}
 
-      {isLoading && <Loader />}
-      {isError && (<ErrorMessage text="Failed to fetch movies. Please try again later." />)}
- 
-{isSuccess && (
-  <>
-    {data.total_pages > 1 && (
-      <ReactPaginate
-        pageCount={data.total_pages}
-        pageRangeDisplayed={5}
-        marginPagesDisplayed={1}
-        onPageChange={({ selected }) => setPage(selected + 1)}
-        forcePage={page - 1}
-        containerClassName={css.pagination}
-        activeClassName={css.active}
-        nextLabel="→"
-        previousLabel="←"
-      />
-    )}
+        <button className={css.button} onClick={() => setIsModalOpen(true)}>
+          Create note +
+        </button>
+      </header>
 
-    <MovieGrid movies={data.results} onSelect={setSelectedMovie} />
-  </>
-)}
+      {isLoading && <p>Loading...</p>}
+      {isError && <p>Error loading notes</p>}
 
-
-      {selectedMovie && (
-        <MovieModal
-          movie={selectedMovie}
-          onClose={() => setSelectedMovie(null)}
-        />
+      {data && data.notes.length > 0 && (
+        <NoteList notes={data.notes} />
       )}
-    </>
+
+      {isModalOpen && (
+        <Modal onClose={() => setIsModalOpen(false)}>
+          <NoteForm onClose={() => setIsModalOpen(false)} />
+        </Modal>
+      )}
+    </div>
   );
-};
-
-export default App;
-
-
-
+}
