@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import css from './Modal.module.css';
 
-
 interface ModalProps {
   children: ReactNode;
   onClose: () => void;
@@ -13,16 +12,34 @@ const modalRoot = document.getElementById('modal-root')!;
 
 export default function Modal({ children, onClose }: ModalProps) {
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
     };
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose]);
 
   return createPortal(
-    <div className={css.backdrop} onClick={onClose} role="dialog" aria-modal>
-      <div className={css.modal} onClick={(e) => e.stopPropagation()}>
+    <div
+      className={css.backdrop}
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className={css.modal}
+        onClick={(event) => event.stopPropagation()}
+      >
         {children}
       </div>
     </div>,
